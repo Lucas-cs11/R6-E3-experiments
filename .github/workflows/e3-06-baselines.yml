@@ -1,0 +1,33 @@
+name: E3-06 baseline runs
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: tina|prism
+        default: 'tina'
+permissions:
+  contents: read
+jobs:
+  baselines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unpack frozen E2 workspace
+        run: |
+          unzip -q baseline_readonly/inputs/R6_E2_complete_workspace.zip -d baseline_readonly
+          mv baseline_readonly/R6_E2 baseline_readonly/e2
+          chmod -R u+w baseline_readonly/e2
+      - name: TINA projection comparison
+        if: ${{ inputs.mode == 'tina' }}
+        run: |
+          python3 -B tests/run_e3_06_baselines.py --sample 200
+          python3 -B -m unittest tests.test_lstpn_parallel -q
+      - name: Upload comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3-06-baselines-${{ github.run_id }}
+          path: reports/e3_06/
+          if-no-files-found: error

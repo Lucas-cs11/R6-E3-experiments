@@ -210,10 +210,12 @@ def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget, 
                         row_done['attempts'] = int(row_done['attempts']) + 1
                         row_done['updated_at'] = str(time.time())
                         done += 1
-            # drain outstanding tasks that started before the wall budget expired
-            while futures:
+            # drain outstanding tasks, bounded so the job never overruns the
+            # platform kill window (wall budget + 90s grace, then cancel)
+            drain_deadline = wall_start + wall_budget + 90
+            while futures and time.perf_counter() < drain_deadline:
                 finished, _ = wait(list(futures), return_when=FIRST_COMPLETED,
-                                   timeout=max(1, wall_budget))
+                                   timeout=max(1, drain_deadline - time.perf_counter()))
                 if not finished:
                     for future in list(futures):
                         future.cancel()

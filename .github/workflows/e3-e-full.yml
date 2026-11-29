@@ -4,7 +4,7 @@ on:
     inputs:
       wall_budget:
         description: Per-shard wall budget seconds
-        default: '600'
+        default: '900'
   schedule:
     - cron: '*/10 * * * *'
 permissions:

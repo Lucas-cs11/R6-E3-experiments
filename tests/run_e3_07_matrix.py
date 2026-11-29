@@ -130,52 +130,107 @@ def _write_back(path, rows):
     tmp.replace(path)
 
 
-def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget):
+_UNIVERSE_CACHE = None
+
+
+def _universe():
+    global _UNIVERSE_CACHE
+    if _UNIVERSE_CACHE is None:
+        _UNIVERSE_CACHE = {r['candidate_id']: r for r in
+                           csv.DictReader(UNIVERSE.open(newline=''))}
+    return _UNIVERSE_CACHE
+
+
+def _run_one(task):
+    """Worker: compute one (candidate, method) row result."""
+    candidate_id, method_id, node_budget, constraint_budget = task
+    candidate = _universe()[candidate_id]
+    params = {'n_machines': int(candidate['machine_counts']), 'n_parts': int(candidate['part_type_counts']),
+              'ops_per_part': int(candidate['operations_per_part']), 'wip_bound': int(candidate['wip_bounds']),
+              'unobservable_ratio': float(candidate['unobservable_ratios']),
+              'fault_locations': int(candidate['fault_locations']),
+              'interval_width_factor': float(candidate['interval_width_factors']),
+              'adjustable_ratio': float(candidate['adjustable_ratios']), 'seed': int(candidate['seed']),
+              'machine_capacity': 1, 'n_configs': 2, 'repair_domain': 'standard'}
+    try:
+        net, L, H = generate_rmt_fms(**params)
+        model = from_generator_net(net, L, H)
+        applicability = check_applicability(model)
+        if not applicability['supported']:
+            return {'result_status': 'UNSUPPORTED',
+                    'failure_reason': json.dumps(applicability['reasons']), 'exit_code': 0}
+        result = run_path(model, method_id, node_budget, constraint_budget=constraint_budget)
+        stats, resources = result['path_stats'], result['resources']
+        certificate = result.get('certificate') or {}
+        return {'result_status': result['status'], 'v_L': result.get('verdict'),
+                'model_sha256': certificate.get('model_sha256', ''),
+                'witness_path': json.dumps(result.get('trace'))[:2000],
+                'completeness_certificate': json.dumps(certificate, sort_keys=True),
+                'symbolic_state_count': stats.get('state_classes'),
+                'synchronized_pair_count': stats.get('sync_pairs'),
+                'LP_count': stats.get('lp_calls'),
+                'elapsed_wall': resources.get('wall_seconds'),
+                'cpu_seconds': resources.get('cpu_seconds'),
+                'peak_python_alloc_bytes': resources.get('peak_memory_bytes'),
+                'exit_code': 0}
+    except Exception as exc:
+        return {'result_status': 'FAILED', 'failure_reason': f'{type(exc).__name__}: {exc}',
+                'exit_code': 1}
+
+
+def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget, workers=None):
+    import os
+    from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
     rows = list(csv.DictReader(Path(shard_path).open()))
     pending = [r for r in rows if r['result_status'] == 'NOT_EXECUTED']
     wall_start = time.perf_counter()
     done = 0
-    log_dir = Path(shard_path).parent / 'logs'
-    log_dir.mkdir(exist_ok=True)
-    for row in pending:
-        if time.perf_counter() - wall_start > wall_budget:
-            break
-        candidate = next(r for r in csv.DictReader(UNIVERSE.open(newline=''))
-                         if r['candidate_id'] == row['candidate_id'])
-        params = {'n_machines': int(candidate['machine_counts']), 'n_parts': int(candidate['part_type_counts']),
-                  'ops_per_part': int(candidate['operations_per_part']), 'wip_bound': int(candidate['wip_bounds']),
-                  'unobservable_ratio': float(candidate['unobservable_ratios']),
-                  'fault_locations': int(candidate['fault_locations']),
-                  'interval_width_factor': float(candidate['interval_width_factors']),
-                  'adjustable_ratio': float(candidate['adjustable_ratios']), 'seed': int(candidate['seed']),
-                  'machine_capacity': 1, 'n_configs': 2, 'repair_domain': 'standard'}
+    workers = int(workers or os.environ.get('E3_WORKERS', '4'))
+    if not pending:
+        print(json.dumps({'shard_file': str(shard_path), 'done_this_wave': 0,
+                          'remaining_not_executed': 0, 'total': len(rows)}))
+        return 0
+    # pre-warm universe cache in the parent (each worker builds its own on first use)
+    _universe()
+    futures = {}
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        queue = iter(pending)
         try:
-            net, L, H = generate_rmt_fms(**params)
-            model = from_generator_net(net, L, H)
-            applicability = check_applicability(model)
-            if not applicability['supported']:
-                row.update(result_status='UNSUPPORTED', failure_reason=json.dumps(applicability['reasons']),
-                           exit_code=0, updated_at=str(time.time()))
-            else:
-                result = run_path(model, row['method_id'], node_budget, constraint_budget=constraint_budget)
-                stats, resources = result['path_stats'], result['resources']
-                certificate = result.get('certificate') or {}
-                row.update(result_status=result['status'], v_L=result.get('verdict'),
-                           model_sha256=certificate.get('model_sha256', ''),
-                           witness_path=json.dumps(result.get('trace'))[:2000],
-                           completeness_certificate=json.dumps(certificate, sort_keys=True),
-                           symbolic_state_count=stats.get('state_classes'),
-                           synchronized_pair_count=stats.get('sync_pairs'),
-                           LP_count=stats.get('lp_calls'),
-                           elapsed_wall=resources.get('wall_seconds'),
-                           cpu_seconds=resources.get('cpu_seconds'),
-                           peak_python_alloc_bytes=resources.get('peak_memory_bytes'),
-                           exit_code=0, updated_at=str(time.time()))
-        except Exception as exc:
-            row.update(result_status='FAILED', failure_reason=f'{type(exc).__name__}: {exc}',
-                       exit_code=1, updated_at=str(time.time()))
-        row['attempts'] = int(row['attempts']) + 1
-        done += 1
+            for row in queue:
+                if time.perf_counter() - wall_start > wall_budget:
+                    break
+                task = (row['candidate_id'], row['method_id'], node_budget, constraint_budget)
+                futures[pool.submit(_run_one, task)] = row
+                if len(futures) >= workers * 2:
+                    finished, _ = wait(list(futures), return_when=FIRST_COMPLETED)
+                    for future in finished:
+                        row_done = futures.pop(future)
+                        result = future.result()
+                        row_done.update(result)
+                        row_done['attempts'] = int(row_done['attempts']) + 1
+                        row_done['updated_at'] = str(time.time())
+                        done += 1
+            # drain outstanding tasks that started before the wall budget expired
+            while futures:
+                finished, _ = wait(list(futures), return_when=FIRST_COMPLETED,
+                                   timeout=max(1, wall_budget))
+                if not finished:
+                    for future in list(futures):
+                        future.cancel()
+                    break
+                for future in finished:
+                    row_done = futures.pop(future)
+                    try:
+                        result = future.result()
+                    except Exception as exc:
+                        result = {'result_status': 'FAILED',
+                                  'failure_reason': f'{type(exc).__name__}: {exc}', 'exit_code': 1}
+                    row_done.update(result)
+                    row_done['attempts'] = int(row_done['attempts']) + 1
+                    row_done['updated_at'] = str(time.time())
+                    done += 1
+        finally:
+            pass
     tmp = Path(str(shard_path) + '.tmp')
     with tmp.open('w', newline='') as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)

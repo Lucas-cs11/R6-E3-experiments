@@ -112,6 +112,7 @@ jobs:
       - name: Execute shard wave
         env:
           SHARD: ${{ matrix.shard }}
+          E3_WORKERS: '4'
         run: |
           python3 -B tests/run_e3_07_matrix.py execute_shard_file \
             --shard-file "work/shard_$(printf '%03d' "$SHARD").csv" \

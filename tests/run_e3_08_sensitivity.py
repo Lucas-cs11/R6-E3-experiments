@@ -106,14 +106,14 @@ def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget):
         config_id = row['config_id']
         try:
             # S01_m2j1u0.1w0.5 -> m=2, j=1, u=0.1, w=0.5
-            parts = config_id.split('_')
-            m_part = parts[1]  # m2j1
-            u_part = parts[2]  # u0.1
-            w_part = parts[3]  # w0.5
-            n_machines = int(m_part[1:m_part.index('j')])
-            n_parts = int(m_part[m_part.index('j')+1:])
-            unobservable_ratio = float(u_part[1:])
-            interval_width_factor = float(w_part[1:])
+            import re
+            m = re.match(r'S\d+_m(\d+)j(\d+)u([\d.]+)w([\d.]+)', config_id)
+            if not m:
+                raise ValueError(f'regex no match')
+            n_machines = int(m.group(1))
+            n_parts = int(m.group(2))
+            unobservable_ratio = float(m.group(3))
+            interval_width_factor = float(m.group(4))
         except (ValueError, IndexError) as e:
             row.update(result_status='CONFIG_PARSE_ERROR', failure_reason=f'cannot parse config_id {config_id}: {e}',
                        exit_code=1, updated_at=str(time.time()))

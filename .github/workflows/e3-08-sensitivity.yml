@@ -45,11 +45,13 @@ jobs:
           SHARD: ${{ matrix.shard }}
           E3_WORKERS: '4'
         run: |
+          set +e
           python3 -B tests/run_e3_08_sensitivity.py execute_shard_file \
             --shard-file "work/shard_$(printf '%03d' "$SHARD").csv" \
             --node-budget 10000 --constraint-budget 50000 \
             --wall-budget '${{ inputs.wall_budget || 600 }}' > wave_result.json 2>&1
           EXIT_CODE=$?
+          set -e
           cat wave_result.json
           exit $EXIT_CODE
       - name: Upload updated shard ledger

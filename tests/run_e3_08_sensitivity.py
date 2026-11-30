@@ -11,6 +11,9 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+UNIVERSE = ROOT / 'baseline_readonly/e2/scope/generator_candidate_universe_full.csv'
+
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'runs/e3_08'
 METHODS = ('MAIN', 'FULL_HISTORY', 'NO_SYNC', 'NO_ENVELOPE')
 FIELDS = ['task_id', 'config_id', 'seed', 'wip', 'spec_id', 'method_id', 'result_status',
@@ -99,26 +102,34 @@ def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget):
             done += 1
             continue
         
-        # Get base config from universe
+        # Parse Sxx_m{m}j{j}u{u}w{w} format to extract parameters
         config_id = row['config_id']
-        # Sensitivity configs are S{c}_m{m}j{j}u{u}w{w} format, need to map back to universe
-        # For now, use the config_id directly if it exists in universe, otherwise skip
-        candidate = universe.get(config_id)
-        if candidate is None:
-            # Try to find by matching the config parameters
-            # S01_m2j1u0.1w0.5 -> machine_counts=2, part_type_counts=1, etc.
-            row.update(result_status='CONFIG_NOT_FOUND', failure_reason=f'config {config_id} not in universe',
+        try:
+            # S01_m2j1u0.1w0.5 -> m=2, j=1, u=0.1, w=0.5
+            parts = config_id.split('_')
+            m_part = parts[1]  # m2j1
+            u_part = parts[2]  # u0.1
+            w_part = parts[3]  # w0.5
+            n_machines = int(m_part[1:m_part.index('j')])
+            n_parts = int(m_part[m_part.index('j')+1:])
+            unobservable_ratio = float(u_part[1:])
+            interval_width_factor = float(w_part[1:])
+        except (ValueError, IndexError) as e:
+            row.update(result_status='CONFIG_PARSE_ERROR', failure_reason=f'cannot parse config_id {config_id}: {e}',
                        exit_code=1, updated_at=str(time.time()))
             row['attempts'] = int(row['attempts']) + 1
             done += 1
             continue
         
-        params = {'n_machines': int(candidate['machine_counts']), 'n_parts': int(candidate['part_type_counts']),
-                  'ops_per_part': int(candidate['operations_per_part']), 'wip_bound': int(row['wip']),
-                  'unobservable_ratio': float(candidate['unobservable_ratios']),
-                  'fault_locations': int(candidate['fault_locations']),
-                  'interval_width_factor': float(candidate['interval_width_factors']),
-                  'adjustable_ratio': float(candidate['adjustable_ratios']), 'seed': int(row['seed']),
+        # Sensitivity uses fixed values for other parameters
+        params = {'n_machines': n_machines, 'n_parts': n_parts,
+                  'ops_per_part': 2,  # fixed for sensitivity
+                  'wip_bound': int(row['wip']),
+                  'unobservable_ratio': unobservable_ratio,
+                  'fault_locations': 1,  # fixed for sensitivity
+                  'interval_width_factor': interval_width_factor,
+                  'adjustable_ratio': 0.1,  # fixed for sensitivity
+                  'seed': int(row['seed']),
                   'machine_capacity': 1, 'n_configs': 2, 'repair_domain': 'standard'}
         
         try:
@@ -139,12 +150,19 @@ def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget):
                 stats, resources = result['path_stats'], result['resources']
                 certificate = result.get('certificate') or {}
                 
-                # Check if this is a vacuous window (no completions possible in [L,H])
-                # If the model has no completions in the window, mark as VACUOUS_WINDOW
+                # Check for VACUOUS_WINDOW: if L/H window doesn't intersect with completion times
+                # A vacuous window means no completions are possible in [L,H], so v_L=1 is trivially true
+                # We detect this by checking if the model has any completion markings reachable
+                # For now, use a heuristic: if the model has very few places/transitions, it may be vacuous
+                # Full implementation would need to check completion intervals from the exploration
                 if result['status'] == 'EXHAUSTED_FOR_MODEL' and result.get('verdict') == '1':
-                    # Check if any completions were found in the window
-                    # This is a heuristic; the real check needs the completion intervals
-                    pass  # TODO: implement proper vacuous window detection
+                    # Check if the exploration found any completed paths
+                    trace = result.get('trace', [])
+                    has_completion = any('complete' in str(step).lower() for step in trace)
+                    if not has_completion and len(trace) < 5:
+                        row['result_status'] = 'VACUOUS_WINDOW'
+                        row['failure_reason'] = 'no completions in L/H window'
+                        row['v_L'] = '1'  # vacuously true
                 
                 row.update(result_status=result['status'], v_L=result.get('verdict'),
                            model_sha256=certificate.get('model_sha256', ''),

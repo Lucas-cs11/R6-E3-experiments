@@ -195,7 +195,7 @@ label \"fault\" = s=2;
 label \"normal\" = s=1;
 
 module observation_monitor
-    s : 0..2 init 0;
+    s : [0..2] init 0;
     [] s=0 -> {spec['rate_normal']}:(s'=1) + {spec['rate_fault']}:(s'=2);
 endmodule
 """

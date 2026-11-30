@@ -34,6 +34,7 @@ class BaselineComparisonTests(unittest.TestCase):
         self.assertEqual(len(specs), 10)
         self.assertEqual(len({s['model_id'] for s in specs}), 10)
         self.assertTrue(all(float(s['rate_normal']) > 0 and float(s['rate_fault']) > 0 for s in specs))
+        self.assertIn('s : [0..2] init 0;', baselines.prism_model(specs[0]))
 
     def test_engine_ctmc_probability(self):
         self.assertEqual(baselines.ctmc_fault_by_deadline(1.0, 2.0, 0.0), 0.0)

@@ -60,9 +60,44 @@ def preregister(out_dir):
     print(json.dumps(summary, indent=2))
 
 
+def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget):
+    import csv, json, os, time
+    from pathlib import Path
+    rows = list(csv.DictReader(Path(shard_path).open()))
+    pending = [r for r in rows if r['result_status'] == 'NOT_EXECUTED']
+    wall_start = time.perf_counter()
+    done = 0
+    for row in pending:
+        if time.perf_counter() - wall_start > wall_budget:
+            break
+        # Sensitivity tasks use the same engine as E3-07 but with L/H specs
+        # For now, mark as NOT_IMPLEMENTED to avoid silent failure
+        row.update(result_status='NOT_IMPLEMENTED', failure_reason='execute_shard_file not yet implemented for E3-08',
+                   exit_code=1, updated_at=str(time.time()))
+        row['attempts'] = int(row['attempts']) + 1
+        done += 1
+    tmp = Path(str(shard_path) + '.tmp')
+    with tmp.open('w', newline='') as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+    tmp.replace(shard_path)
+    remaining = sum(1 for r in rows if r['result_status'] == 'NOT_EXECUTED')
+    print(json.dumps({'shard_file': str(shard_path), 'done_this_wave': done,
+                      'remaining_not_executed': remaining, 'total': len(rows)}))
+    return remaining
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('mode', choices=['preregister'])
+    parser.add_argument('mode', choices=['preregister', 'execute_shard_file'])
     parser.add_argument('--out', type=Path, default=OUT)
+    parser.add_argument('--shard-file', type=Path, default=None)
+    parser.add_argument('--node-budget', type=int, default=10000)
+    parser.add_argument('--constraint-budget', type=int, default=50000)
+    parser.add_argument('--wall-budget', type=float, default=600)
     args = parser.parse_args()
-    preregister(args.out)
+    if args.mode == 'preregister':
+        preregister(args.out)
+    else:
+        execute_shard_file(args.shard_file, args.node_budget, args.wall_budget, args.constraint_budget)

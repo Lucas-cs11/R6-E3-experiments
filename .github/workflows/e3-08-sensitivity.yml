@@ -1,0 +1,64 @@
+name: E3-08 sensitivity wave
+on:
+  workflow_dispatch:
+    inputs:
+      wall_budget:
+        description: Per-shard wall budget seconds
+        default: '600'
+permissions:
+  contents: write
+concurrency:
+  group: e3-08-serial
+  cancel-in-progress: false
+jobs:
+  wave:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unpack frozen E2 workspace
+        run: |
+          unzip -q baseline_readonly/inputs/R6_E2_complete_workspace.zip -d baseline_readonly
+          mv baseline_readonly/R6_E2 baseline_readonly/e2
+          chmod -R u+w baseline_readonly/e2
+      - name: Download shard ledger
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p work
+          NAME="shard_$(printf '%03d' "$SHARD").csv"
+          gh release download e3-08-ledger --repo Lucas-cs11/R6-E3-experiments \
+            --pattern "$NAME" --dir work --clobber 2>/dev/null || \
+          (gh release download e3-08-ledger --repo Lucas-cs11/R6-E3-experiments \
+            --pattern e3_08_shards_init.tar.gz --dir work --clobber && \
+           tar -xzf work/e3_08_shards_init.tar.gz -C work "$NAME")
+      - name: Execute shard wave
+        env:
+          SHARD: ${{ matrix.shard }}
+          E3_WORKERS: '4'
+        run: |
+          python3 -B tests/run_e3_08_sensitivity.py execute_shard_file \
+            --shard-file "work/shard_$(printf '%03d' "$SHARD").csv" \
+            --node-budget 10000 --constraint-budget 50000 \
+            --wall-budget '${{ inputs.wall_budget || 600 }}' | tee wave_result.json
+      - name: Upload updated shard ledger
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          gh release upload e3-08-ledger "work/shard_$(printf '%03d' "$SHARD").csv" \
+            --repo Lucas-cs11/R6-E3-experiments --clobber
+      - name: Upload wave evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3-08-wave-${{ matrix.shard }}
+          path: wave_result.json
+          if-no-files-found: ignore

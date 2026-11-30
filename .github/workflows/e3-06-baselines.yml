@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: tina|prism
+        description: tina or prism (prism also runs the Sirio interface smoke)
         default: 'tina'
 permissions:
   contents: read
+  actions: read
 jobs:
   baselines:
     runs-on: ubuntu-latest
@@ -16,6 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Unpack frozen E2 workspace
+        if: ${{ inputs.mode == 'tina' }}
         run: |
           unzip -q baseline_readonly/inputs/R6_E2_complete_workspace.zip -d baseline_readonly
           mv baseline_readonly/R6_E2 baseline_readonly/e2
@@ -23,11 +25,63 @@ jobs:
       - name: TINA projection comparison
         if: ${{ inputs.mode == 'tina' }}
         run: |
-          python3 -B tests/run_e3_06_baselines.py --sample 200
+          python3 -B tests/run_e3_06_baselines.py --mode tina --sample 200
           python3 -B -m unittest tests.test_lstpn_parallel -q
-      - name: Upload comparison
+      - name: Set up JDK for Sirio
+        if: ${{ inputs.mode == 'prism' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '24'
+      - name: Download pinned PRISM 4.11 artifact
+        if: ${{ inputs.mode == 'prism' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: e3-06-acquire-prism_gh
+          run-id: 45527161369
+          path: ${{ runner.temp }}/prism-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify and unpack PRISM
+        if: ${{ inputs.mode == 'prism' }}
+        run: |
+          set -eu
+          archive="$RUNNER_TEMP/prism-artifact/prism-4.11-linux64-x86.tar.gz"
+          echo "6d4677b6ab64daa16a8bb5ad05f79c46313ad67835cb8445ee770e7f57f611c8  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/prism-root"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/prism-root"
+          test -x "$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86/bin/prism"
+          "$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86/bin/prism" -v > reports/e3_06/b3_prism_version.log 2>&1
+      - name: Checkout pinned Sirio 2.0.5 source
+        if: ${{ inputs.mode == 'prism' }}
+        uses: actions/checkout@v4
+        with:
+          repository: oris-tool/sirio
+          ref: 5bb689933b3db47b96d33d34e10230cca608003d
+          path: sirio-src
+          persist-credentials: false
+      - name: Build Sirio and materialize runtime classpath
+        if: ${{ inputs.mode == 'prism' }}
+        run: |
+          set -eu
+          test "$(git -C sirio-src rev-parse HEAD)" = "5bb689933b3db47b96d33d34e10230cca608003d"
+          mvn -B -f sirio-src/sirio/pom.xml -DskipTests package dependency:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/sirio-deps.txt"
+          test -f sirio-src/sirio/target/sirio-2.0.5.jar
+          sha256sum sirio-src/sirio/target/sirio-2.0.5.jar > reports/e3_06/b4_sirio_artifact_sha256.txt
+      - name: Run PRISM CTMC comparisons
+        if: ${{ inputs.mode == 'prism' }}
+        run: python3 -B tests/run_e3_06_baselines.py --mode prism --prism-bin "$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86/bin/prism"
+      - name: Run Sirio EXP/UNIF interface smoke
+        if: ${{ always() && inputs.mode == 'prism' }}
+        run: python3 -B tests/run_e3_06_baselines.py --mode sirio --sirio-home sirio-src/sirio --sirio-deps "$RUNNER_TEMP/sirio-deps.txt"
+      - name: Baseline unit tests
+        if: ${{ inputs.mode == 'prism' }}
+        run: python3 -B -m unittest tests.test_baseline_comparison tests.test_lstpn_parallel -q
+      - name: Upload comparison and raw logs
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: e3-06-baselines-${{ github.run_id }}
-          path: reports/e3_06/
+          path: |
+            reports/e3_06/
+            runs/e3_06/
           if-no-files-found: error

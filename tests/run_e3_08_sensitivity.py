@@ -27,24 +27,34 @@ def preregister(out_dir):
                 for w in ('0.5', '1.0', '1.5'):
                     configs.append({'n_machines': m, 'n_parts': j,
                                     'unobservable_ratio': u, 'interval_width_factor': w})
+    # L/H tiers from reports/verifications/e3_08_lh_spec.md (TeX-grounded)
+    LH_TIERS = {
+        'j1': {'L': [4, 6, 8], 'H': ['16.5', '18', '19.5']},
+        'j2': {'L': [8, 10, 12], 'H': ['33', '36', '39']},
+    }
     rows = []
     for c, config in enumerate(configs, 1):
+        j = config['n_parts']
+        tier = LH_TIERS['j1'] if j == 1 else LH_TIERS['j2']
         for seed in range(10):
             for wip in (1, 2, 3):
-                for method in METHODS:
-                    config_id = f"S{c:02d}_m{config['n_machines']}j{config['n_parts']}" \
-                                f"u{config['unobservable_ratio']}w{config['interval_width_factor']}"
-                    rows.append({'task_id': f"{config_id}|s{seed}|w{wip}|{method}",
-                                 'config_id': config_id, 'seed': seed, 'wip': wip,
-                                 'spec_id': 'SPEC_BLOCKED', 'method_id': method,
-                                 'result_status': 'NOT_EXECUTED', 'attempts': 0})
+                for li, L in enumerate(tier['L']):
+                    for hi, H in enumerate(tier['H']):
+                        spec_id = f'LH_L{L}_H{H}'
+                        for method in METHODS:
+                            config_id = f"S{c:02d}_m{config['n_machines']}j{config['n_parts']}" \
+                                        f"u{config['unobservable_ratio']}w{config['interval_width_factor']}"
+                            rows.append({'task_id': f"{config_id}|s{seed}|w{wip}|{spec_id}|{method}",
+                                         'config_id': config_id, 'seed': seed, 'wip': wip,
+                                         'spec_id': spec_id, 'method_id': method,
+                                         'result_status': 'NOT_EXECUTED', 'attempts': 0})
     path = out_dir / 'sensitivity_preregistered.csv'
     with path.open('w', newline='') as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
     summary = {'configs': len(configs), 'seeds': 10, 'wips': 3, 'methods': len(METHODS),
-               'tasks': len(rows), 'specs': 'SPEC_BLOCKED_9_LH_TIERS_UNTIL_SIGNOFF',
+               'tasks': len(rows), 'specs': 'LH_TIERS_INJECTED_9_TIERS_PER_J',
                'path': str(path)}
     (out_dir / 'sensitivity_preregister_summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary, indent=2))

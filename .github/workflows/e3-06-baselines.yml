@@ -50,7 +50,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/prism-root"
           tar -xzf "$archive" -C "$RUNNER_TEMP/prism-root"
           test -x "$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86/bin/prism"
-          "$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86/bin/prism" -v > reports/e3_06/b3_prism_version.log 2>&1
+          prism_home="$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86"
+          # The upstream 4.11 launcher contains its build machine's PRISM_DIR.
+          # Invoke the verified jar with the actual extraction root instead.
+          cat > "$RUNNER_TEMP/prism-local" <<EOF
+          #!/usr/bin/env bash
+          exec java --enable-native-access=ALL-UNNAMED -Xss4m -Djava.awt.headless=true -Djava.library.path="$prism_home/lib" -classpath "$prism_home/lib/prism.jar:$prism_home/classes:$prism_home:$prism_home/lib/*" prism.PrismCL "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/prism-local"
+          "$RUNNER_TEMP/prism-local" -version > reports/e3_06/b3_prism_version.log 2>&1
       - name: Checkout pinned Sirio 2.0.5 source
         if: ${{ inputs.mode == 'prism' }}
         uses: actions/checkout@v4
@@ -69,7 +77,7 @@ jobs:
           sha256sum sirio-src/sirio/target/sirio-2.0.5.jar > reports/e3_06/b4_sirio_artifact_sha256.txt
       - name: Run PRISM CTMC comparisons
         if: ${{ inputs.mode == 'prism' }}
-        run: python3 -B tests/run_e3_06_baselines.py --mode prism --prism-bin "$RUNNER_TEMP/prism-root/prism-4.11-linux64-x86/bin/prism"
+        run: python3 -B tests/run_e3_06_baselines.py --mode prism --prism-bin "$RUNNER_TEMP/prism-local"
       - name: Run Sirio EXP/UNIF interface smoke
         if: ${{ always() && inputs.mode == 'prism' }}
         run: python3 -B tests/run_e3_06_baselines.py --mode sirio --sirio-home sirio-src/sirio --sirio-deps "$RUNNER_TEMP/sirio-deps.txt"

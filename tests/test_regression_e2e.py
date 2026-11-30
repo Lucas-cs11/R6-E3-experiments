@@ -24,6 +24,7 @@ class RegressionPopulationTests(unittest.TestCase):
 
 def load_tests(loader, standard_tests, pattern):
     suite = unittest.TestSuite()
+    suite.addTests(standard_tests)
     for index in range(1, 11):
         suite.addTests(loader.loadTestsFromModule(
             importlib.import_module(f'tests.regression_e2e.test_scenario_{index:02d}_' + {

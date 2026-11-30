@@ -53,7 +53,8 @@ def layer3(ledger_path):
     failed = status.get('FAILED', 0)
     return {'rows': len(rows), 'status': dict(status), 'verdicts': dict(verdicts),
             'failed_rows': failed,
-            'status_layer': 'PASS' if failed == 0 and len(rows) == 430080 else 'PARTIAL'}
+            'structural_status': 'PASS' if failed == 0 and len(rows) == 430080 else 'PARTIAL',
+            'status_layer': 'STRUCTURAL_LEDGER_ONLY'}
 
 
 def layer4(ledger_path):

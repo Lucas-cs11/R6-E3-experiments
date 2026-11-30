@@ -1,0 +1,19 @@
+{
+  "evidence_level": "INDEPENDENTLY_REPLAYED_CSV_ONLY",
+  "ledger_sha256": "1366187cead84328d0b860544b00ffd9fc998e355433c7e46cbb738947733af2",
+  "rows": 430080,
+  "joint_status_verdict": {
+    "EXHAUSTED_FOR_MODEL|1": 124224,
+    "EXHAUSTED_FOR_MODEL|PERP": 10752,
+    "UNRESOLVED|PERP": 295104
+  },
+  "unique_candidates": 107520,
+  "candidate_classes": {
+    "ALL_METHODS_V1": 31040,
+    "ALL_METHODS_EXHAUSTED_PERP": 2688,
+    "ALL_METHODS_UNRESOLVED": 73728,
+    "MIXED_RESOURCE_DEPENDENT": 64
+  },
+  "candidates_with_any_v1": 31104,
+  "warning": "EXHAUSTED_FOR_MODEL is not itself a diagnosability verdict; PERP is unresolved, not a counterexample."
+}

@@ -1,0 +1,268 @@
+{
+  "snapshot_time_utc": "2026-11-30T05:24:53Z",
+  "release": "e3-08-ledger",
+  "shard_count": 16,
+  "total_rows": 51515,
+  "expected_rows": 58320,
+  "missing_rows": 6805,
+  "status_counts": {
+    "EXHAUSTED_FOR_MODEL": 47095,
+    "NOT_EXECUTED": 4420
+  },
+  "v_L_counts": {
+    "": 4420,
+    "1": 32081,
+    "PERP": 15014
+  },
+  "reconciliation": {
+    "EXHAUSTED_FOR_MODEL": 47095,
+    "NOT_EXECUTED": 4420,
+    "MISSING": 6805,
+    "sum": 58320
+  },
+  "per_shard": [
+    {
+      "shard": "shard_000.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_000.csv",
+      "rows": 3645,
+      "sha256": "8d0b76f95fe91509cd93cf1ec5e216ea70fa9af137347e32b43f0cdf0604a69c",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7934965,
+      "release_digest": "sha256:8d0b76f95fe91509cd93cf1ec5e216ea70fa9af137347e32b43f0cdf0604a69c",
+      "release_updated_at": "2026-11-30T04:57:52Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_001.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_001.csv",
+      "rows": 3645,
+      "sha256": "b7adc6cad26f4c00385aa2794a20028521dc2931c984af71078d2d817a6cf6e3",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7994859,
+      "release_digest": "sha256:b7adc6cad26f4c00385aa2794a20028521dc2931c984af71078d2d817a6cf6e3",
+      "release_updated_at": "2026-11-30T04:53:58Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_002.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_002.csv",
+      "rows": 3645,
+      "sha256": "5baf15cd849ade81edc0b923250ac42ae0838245667a5844d700376ca57b970e",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7953623,
+      "release_digest": "sha256:5baf15cd849ade81edc0b923250ac42ae0838245667a5844d700376ca57b970e",
+      "release_updated_at": "2026-11-30T04:55:43Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_003.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_003.csv",
+      "rows": 3645,
+      "sha256": "1689dbdf7747bf3273e8268ef9fe87c6df07cf93a5b61495f8c471767f7c8d84",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7988387,
+      "release_digest": "sha256:1689dbdf7747bf3273e8268ef9fe87c6df07cf93a5b61495f8c471767f7c8d84",
+      "release_updated_at": "2026-11-30T04:50:18Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_004.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_004.csv",
+      "rows": 3645,
+      "sha256": "bb3c07602fa1a1e3198a8b89c6affc64ea97cf0f15e9d84f6de8c42d28d5e397",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7937410,
+      "release_digest": "sha256:bb3c07602fa1a1e3198a8b89c6affc64ea97cf0f15e9d84f6de8c42d28d5e397",
+      "release_updated_at": "2026-11-30T04:50:02Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_005.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_005.csv",
+      "rows": 3645,
+      "sha256": "e5eccc2188ddd32da7070aa864b1b899bdf16d09160181efab9541dc54c4a09d",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7994764,
+      "release_digest": "sha256:e5eccc2188ddd32da7070aa864b1b899bdf16d09160181efab9541dc54c4a09d",
+      "release_updated_at": "2026-11-30T04:56:49Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_006.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_006.csv",
+      "rows": 3645,
+      "sha256": "5b2e2a8af29a59e3a224e5535459612c33063631f394798c5c141928379ca302",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3645
+      },
+      "release_size": 7953748,
+      "release_digest": "sha256:5b2e2a8af29a59e3a224e5535459612c33063631f394798c5c141928379ca302",
+      "release_updated_at": "2026-11-30T04:52:58Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_007.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_007.csv",
+      "rows": 3645,
+      "sha256": "bc040143ec2640a0a821ff6c1513db7dbdb9122490a34b6761eb6794c9245c45",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3217,
+        "NOT_EXECUTED": 428
+      },
+      "release_size": 6817319,
+      "release_digest": "sha256:bc040143ec2640a0a821ff6c1513db7dbdb9122490a34b6761eb6794c9245c45",
+      "release_updated_at": "2026-11-30T04:59:12Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_008.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_008.csv",
+      "rows": 3645,
+      "sha256": "e0347d9783d348a13627fb6e4e52192a5779ccda0ed393a0b52a82abc76755b6",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 3487,
+        "NOT_EXECUTED": 158
+      },
+      "release_size": 7509609,
+      "release_digest": "sha256:e0347d9783d348a13627fb6e4e52192a5779ccda0ed393a0b52a82abc76755b6",
+      "release_updated_at": "2026-11-30T04:59:17Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_009.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_009.csv",
+      "rows": 3645,
+      "sha256": "ea4454bc01197636ae76165463150bfa66c045b6a89708a638d525db85dc46b8",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 2260,
+        "NOT_EXECUTED": 1385
+      },
+      "release_size": 5015210,
+      "release_digest": "sha256:ea4454bc01197636ae76165463150bfa66c045b6a89708a638d525db85dc46b8",
+      "release_updated_at": "2026-11-30T04:59:12Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 0
+    },
+    {
+      "shard": "shard_010.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_010.csv",
+      "rows": 2789,
+      "sha256": "f0466be8749fb1ecc5f2304c580cac644657e8c1b49afed0e8daa18240614c8a",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 2789
+      },
+      "release_size": 5857773,
+      "release_digest": "sha256:f0466be8749fb1ecc5f2304c580cac644657e8c1b49afed0e8daa18240614c8a",
+      "release_updated_at": "2026-11-30T04:56:16Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 856
+    },
+    {
+      "shard": "shard_011.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_011.csv",
+      "rows": 2646,
+      "sha256": "5e1573233794424939cf6b63332e05120638dbb8fb123b0d645073dc81108b7c",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 2646
+      },
+      "release_size": 5660680,
+      "release_digest": "sha256:5e1573233794424939cf6b63332e05120638dbb8fb123b0d645073dc81108b7c",
+      "release_updated_at": "2026-11-30T04:57:55Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 999
+    },
+    {
+      "shard": "shard_012.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_012.csv",
+      "rows": 2723,
+      "sha256": "0529c07757864011787fa09939fb5fcfbf2354d3d961c6a70e3a11164c30f6c3",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 2723
+      },
+      "release_size": 5742320,
+      "release_digest": "sha256:0529c07757864011787fa09939fb5fcfbf2354d3d961c6a70e3a11164c30f6c3",
+      "release_updated_at": "2026-11-30T04:56:09Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 922
+    },
+    {
+      "shard": "shard_013.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_013.csv",
+      "rows": 2364,
+      "sha256": "ff641529fd4e61957c33605572ec3dda35ea326c2f6f94f4c6f07a3a1626468d",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 2157,
+        "NOT_EXECUTED": 207
+      },
+      "release_size": 4578260,
+      "release_digest": "sha256:ff641529fd4e61957c33605572ec3dda35ea326c2f6f94f4c6f07a3a1626468d",
+      "release_updated_at": "2026-11-30T04:59:11Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 1281
+    },
+    {
+      "shard": "shard_014.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_014.csv",
+      "rows": 2301,
+      "sha256": "d426da9783b2751e1316f4bca0ba2a91f72612c41a6c036344bf8addf99efab2",
+      "status": {
+        "EXHAUSTED_FOR_MODEL": 2301
+      },
+      "release_size": 4940179,
+      "release_digest": "sha256:d426da9783b2751e1316f4bca0ba2a91f72612c41a6c036344bf8addf99efab2",
+      "release_updated_at": "2026-11-30T04:56:27Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 1344
+    },
+    {
+      "shard": "shard_015.csv",
+      "path": "/tmp/e3_08_monitor/paused_state/shard_015.csv",
+      "rows": 2242,
+      "sha256": "838755a0f6b27bddd99b3bdd56712c2f5a5a12c18e0221b12d79e735342f7dda",
+      "status": {
+        "NOT_EXECUTED": 2242
+      },
+      "release_size": 253594,
+      "release_digest": "sha256:838755a0f6b27bddd99b3bdd56712c2f5a5a12c18e0221b12d79e735342f7dda",
+      "release_updated_at": "2026-11-30T04:48:51Z",
+      "local_matches_release": true,
+      "missing_vs_3645": 1403
+    }
+  ],
+  "historical_first_wave": {
+    "count": 20970,
+    "source": "git commit b2dc1cb message; NOT current completion"
+  },
+  "integrity_note": "6,805 missing rows = ledger integrity gap; short shards 010-015; ValueError/short-row only pending clue, not proven cause",
+  "init_tar": {
+    "path": "/tmp/e3_08_shards_init.tar.gz",
+    "rows": 58320,
+    "note": "not delivered/pause baseline"
+  },
+  "release_asset_verification": {
+    "all_16_match": true,
+    "assets": "e3_08_shards_init.tar.gz not delivered"
+  },
+  "pause_instruction": "freeze current release 51,515 rows; no restore/rerun; init 58,320 not delivered; 6,805 missing as integrity gap; ValueError/short rows pending clue only; 20,970 is historical first-wave count"
+}

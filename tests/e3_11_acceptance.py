@@ -64,7 +64,8 @@ def layer4(ledger_path):
             'unique_task_ids': len({r['task_id'] for r in rows}),
             'g2': 'LIMITED', 'g4_g5_g7': 'NOT_CLOSED',
             'signatures_present': ['E3-05 A方案', 'G2_LIMITED', 'B1B2 v2', '567 定义'],
-            'unresolved_items': ['E3-08 L/H 档位待签', 'B3/B4 外部工具运行', 'G2 新回归集'],
+            'unresolved_items': ['主实验算法语义错误，修正后重跑', '概率三项联合判定未实现',
+                                 'E3-08 暂停且台账缺 6,805 行', 'G2 独立语义验收未通过'],
             'status': 'PARTIAL_NOT_CLOSED'}
 
 

@@ -379,7 +379,7 @@ def run_sirio(sirio_home, sirio_deps, java_bin='java', javac_bin='javac', out_di
                'result_status_counts': {s: sum(r['result_status'] == s for r in rows)
                                         for s in sorted({r['result_status'] for r in rows})},
                'density_counts': {d: sum(r['density'] == d for r in rows) for d in ('EXP', 'UNIF')},
-               'density_support_counts': {d: sum(r['density'] == d and r['result_status'] != 'UNSUPPORTED' for r in rows)
+               'density_support_counts': {d: sum(r['density'] == d and r['density_support'] == 'SUPPORTED' for r in rows)
                                           for d in ('EXP', 'UNIF')},
                'persistent_enabling_pass': sum(r['persistent_enabling'] == 'PASS' for r in rows),
                'completion_marking': 'all_done > 1', 'tool_version': '2.0.5',

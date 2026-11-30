@@ -45,6 +45,14 @@ class BaselineComparisonTests(unittest.TestCase):
         self.assertEqual(kinds.count('EXP'), 5)
         self.assertEqual(kinds.count('UNIF'), 5)
 
+    def test_independent_completion_reference(self):
+        expected = (1.0 - math.exp(-1.0)) * (1.0 - math.exp(-2.0))
+        self.assertAlmostEqual(baselines.both_completion_by_deadline(1.0, 2.0, 'EXP'), expected)
+        self.assertEqual(baselines.both_completion_by_deadline(0.5, 2.0, 'UNIF'), 0.25)
+        failure_rows = baselines.sirio_failure_rows(baselines.ctmc_specs(), 'missing jar')
+        self.assertEqual(len(failure_rows), 10)
+        self.assertTrue(all(r['result_status'] == 'FAILED' for r in failure_rows))
+
 
 if __name__ == '__main__':
     unittest.main()

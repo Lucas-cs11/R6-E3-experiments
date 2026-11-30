@@ -216,7 +216,7 @@ def run_prism(prism_bin, out_dir=OUT):
         expected = ctmc_fault_by_deadline(
             float(spec['rate_normal']), float(spec['rate_fault']), float(spec['deadline']))
         command = [str(prism_bin), str(model), '-pf',
-                   f"P=? [ F<={spec['deadline']} \"fault\" ]"]
+                   f"P=? [ F<={spec['deadline']} \"fault\" ]", '-epsilon', '1e-12']
         returncode = -1
         try:
             proc = subprocess.run(command, text=True, capture_output=True, timeout=90)

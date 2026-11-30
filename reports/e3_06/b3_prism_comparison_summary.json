@@ -1,0 +1,12 @@
+{
+  "models": 10,
+  "MATCH": 5,
+  "MISMATCH": 5,
+  "NOT_COMPARED": 0,
+  "result_status_counts": {
+    "EXHAUSTED_FOR_MODEL": 10
+  },
+  "tier": "EXACT_REDUCED_ONLY",
+  "tool_version": "4.11",
+  "prism_archive_sha256": "6d4677b6ab64daa16a8bb5ad05f79c46313ad67835cb8445ee770e7f57f611c8"
+}

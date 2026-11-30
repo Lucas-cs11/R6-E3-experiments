@@ -1,0 +1,23 @@
+{
+  "models": 10,
+  "MATCH": 10,
+  "MISMATCH": 0,
+  "NOT_COMPARED": 0,
+  "result_status_counts": {
+    "EXHAUSTED_FOR_MODEL": 10
+  },
+  "density_counts": {
+    "EXP": 5,
+    "UNIF": 5
+  },
+  "density_support_counts": {
+    "EXP": 5,
+    "UNIF": 5
+  },
+  "persistent_enabling_pass": 10,
+  "completion_marking": "all_done > 1",
+  "tool_version": "2.0.5",
+  "sirio_commit": "5bb689933b3db47b96d33d34e10230cca608003d",
+  "sirio_jar_sha256": "9c9afa14f0553fe3429e618422f97ca172412e889efac9917daea29d32f2231c",
+  "tier": "ADAPTED_INTERFACE_SMOKE_ONLY"
+}

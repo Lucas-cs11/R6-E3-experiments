@@ -293,32 +293,44 @@ def run_sirio(sirio_home, sirio_deps, java_bin='java', javac_bin='javac', out_di
         for spec in specs:
             handle.write(f"{spec['model_id']}\t{spec['rate_normal']}\t{spec['rate_fault']}\t{sirio_density(spec)}\n")
     jar = Path(sirio_home).resolve() / 'target/sirio-2.0.5.jar'
-    jar_sha = sha256_file(jar)
-    classpath = f"{jar}:{Path(sirio_deps).read_text(encoding='utf-8').strip()}"
+    deps_path = Path(sirio_deps)
+    jar_sha = sha256_file(jar) if jar.is_file() else 'MISSING'
     source = ROOT / 'baselines/SirioSmoke.java'
     raw_csv = work / 'sirio_raw.csv'
-    compile_proc = subprocess.run([javac_bin, '-cp', classpath, '-d', str(classes), str(source)],
-                                  text=True, capture_output=True, timeout=120)
-    (work / 'javac.stdout.log').write_text(compile_proc.stdout, encoding='utf-8')
-    (work / 'javac.stderr.log').write_text(compile_proc.stderr, encoding='utf-8')
     raw_rows = None
     java_returncode = -1
-    if compile_proc.returncode == 0:
+    compile_returncode = -1
+    setup_error = ''
+    if not jar.is_file() or not deps_path.is_file():
+        setup_error = f'missing Sirio jar or dependency classpath: {jar}, {deps_path}'
+    else:
+        classpath = f"{jar}:{deps_path.read_text(encoding='utf-8').strip()}"
         try:
-            proc = subprocess.run([java_bin, '-cp', f'{classes}:{classpath}', 'SirioSmoke',
-                                   str(models), str(raw_csv)],
-                                  text=True, capture_output=True, timeout=300)
-            java_returncode = proc.returncode
-            (work / 'java.stdout.log').write_text(proc.stdout, encoding='utf-8')
-            (work / 'java.stderr.log').write_text(proc.stderr, encoding='utf-8')
-            if raw_csv.is_file():
-                raw_rows = list(csv.DictReader(raw_csv.open(newline='', encoding='utf-8')))
-        except subprocess.TimeoutExpired as exc:
-            (work / 'java.stdout.log').write_text(exc.stdout or '', encoding='utf-8')
-            (work / 'java.stderr.log').write_text(exc.stderr or '', encoding='utf-8')
-            raw_rows = sirio_failure_rows(specs, 'Java process exceeded 300 seconds', 'TIMEOUT')
+            compile_proc = subprocess.run([javac_bin, '-cp', classpath, '-d', str(classes), str(source)],
+                                          text=True, capture_output=True, timeout=120)
+            compile_returncode = compile_proc.returncode
+            (work / 'javac.stdout.log').write_text(compile_proc.stdout, encoding='utf-8')
+            (work / 'javac.stderr.log').write_text(compile_proc.stderr, encoding='utf-8')
+        except Exception as exc:
+            setup_error = f'javac {type(exc).__name__}: {exc}'
+        if compile_returncode == 0:
+            try:
+                proc = subprocess.run([java_bin, '-cp', f'{classes}:{classpath}', 'SirioSmoke',
+                                       str(models), str(raw_csv)],
+                                      text=True, capture_output=True, timeout=300)
+                java_returncode = proc.returncode
+                (work / 'java.stdout.log').write_text(proc.stdout, encoding='utf-8')
+                (work / 'java.stderr.log').write_text(proc.stderr, encoding='utf-8')
+                if raw_csv.is_file():
+                    raw_rows = list(csv.DictReader(raw_csv.open(newline='', encoding='utf-8')))
+            except subprocess.TimeoutExpired as exc:
+                (work / 'java.stdout.log').write_text(exc.stdout or '', encoding='utf-8')
+                (work / 'java.stderr.log').write_text(exc.stderr or '', encoding='utf-8')
+                raw_rows = sirio_failure_rows(specs, 'Java process exceeded 300 seconds', 'TIMEOUT')
+            except Exception as exc:
+                setup_error = f'java {type(exc).__name__}: {exc}'
     if raw_rows is None:
-        detail = f'javac exit {compile_proc.returncode}' if compile_proc.returncode else f'java exit {java_returncode}'
+        detail = setup_error or (f'javac exit {compile_returncode}' if compile_returncode else f'java exit {java_returncode}')
         raw_rows = sirio_failure_rows(specs, detail)
     if len(raw_rows) != 10 or {r['model_id'] for r in raw_rows} != {s['model_id'] for s in specs}:
         raw_rows = sirio_failure_rows(specs, 'Sirio harness row count or model identity mismatch')
@@ -350,8 +362,9 @@ def run_sirio(sirio_home, sirio_deps, java_bin='java', javac_bin='javac', out_di
             'sirio_probability': '' if observed is None else repr(observed),
             'engine_probability': repr(expected), 'absolute_error': '' if error is None else repr(error),
             'probability_mass': raw.get('probability_mass', ''), 'state_count': raw.get('state_count', ''),
-            'density_support': raw['result_status'] != 'UNSUPPORTED',
-            'persistent_enabling': raw.get('persistent_enabling', ''),
+            'density_support': ('SUPPORTED' if raw['result_status'] == 'EXHAUSTED_FOR_MODEL' and observed is not None
+                                else 'UNSUPPORTED' if raw['result_status'] == 'UNSUPPORTED' else 'NOT_MEASURED'),
+            'persistent_enabling': raw.get('persistent_enabling', '') if observed is not None else 'NOT_MEASURED',
             'completion_marking': raw.get('completion_condition', ''),
             'error_detail': raw.get('error_detail', ''),
             'raw_csv': str(raw_csv.relative_to(ROOT)),

@@ -61,21 +61,109 @@ def preregister(out_dir):
 
 
 def execute_shard_file(shard_path, node_budget, wall_budget, constraint_budget):
-    import csv, json, os, time
+    """Execute E3-08 sensitivity tasks with L/H specs.
+    
+    Each row has: config_id, seed, wip, spec_id (LH_L{x}_H{y}), method_id.
+    The L/H spec modifies the model's L and H parameters before running.
+    """
+    import csv, json, os, sys, time
     from pathlib import Path
+    sys.path[:0] = [str(ROOT / 'implementations/subject'),
+                    str(ROOT / 'baseline_readonly/e2/implementations/generator_compat')]
+    from engine_interface import check_applicability, from_generator_net
+    from engine_paths import run_path
+    from src.benchmarks.rmt_fms_generator import generate_rmt_fms
+    
     rows = list(csv.DictReader(Path(shard_path).open()))
     pending = [r for r in rows if r['result_status'] == 'NOT_EXECUTED']
     wall_start = time.perf_counter()
     done = 0
+    
+    # Cache universe for candidate lookup
+    universe = {r['candidate_id']: r for r in csv.DictReader(UNIVERSE.open(newline=''))}
+    
     for row in pending:
         if time.perf_counter() - wall_start > wall_budget:
             break
-        # Sensitivity tasks use the same engine as E3-07 but with L/H specs
-        # For now, mark as NOT_IMPLEMENTED to avoid silent failure
-        row.update(result_status='NOT_IMPLEMENTED', failure_reason='execute_shard_file not yet implemented for E3-08',
-                   exit_code=1, updated_at=str(time.time()))
+        
+        # Parse L/H from spec_id (format: LH_L{x}_H{y})
+        spec_id = row['spec_id']
+        try:
+            parts = spec_id.replace('LH_', '').split('_')
+            L_val = int(parts[0][1:])  # L{x}
+            H_val = float(parts[1][1:])  # H{y}
+        except (ValueError, IndexError):
+            row.update(result_status='INVALID_SPEC', failure_reason=f'cannot parse spec_id {spec_id}',
+                       exit_code=1, updated_at=str(time.time()))
+            row['attempts'] = int(row['attempts']) + 1
+            done += 1
+            continue
+        
+        # Get base config from universe
+        config_id = row['config_id']
+        # Sensitivity configs are S{c}_m{m}j{j}u{u}w{w} format, need to map back to universe
+        # For now, use the config_id directly if it exists in universe, otherwise skip
+        candidate = universe.get(config_id)
+        if candidate is None:
+            # Try to find by matching the config parameters
+            # S01_m2j1u0.1w0.5 -> machine_counts=2, part_type_counts=1, etc.
+            row.update(result_status='CONFIG_NOT_FOUND', failure_reason=f'config {config_id} not in universe',
+                       exit_code=1, updated_at=str(time.time()))
+            row['attempts'] = int(row['attempts']) + 1
+            done += 1
+            continue
+        
+        params = {'n_machines': int(candidate['machine_counts']), 'n_parts': int(candidate['part_type_counts']),
+                  'ops_per_part': int(candidate['operations_per_part']), 'wip_bound': int(row['wip']),
+                  'unobservable_ratio': float(candidate['unobservable_ratios']),
+                  'fault_locations': int(candidate['fault_locations']),
+                  'interval_width_factor': float(candidate['interval_width_factors']),
+                  'adjustable_ratio': float(candidate['adjustable_ratios']), 'seed': int(row['seed']),
+                  'machine_capacity': 1, 'n_configs': 2, 'repair_domain': 'standard'}
+        
+        try:
+            net, L_base, H_base = generate_rmt_fms(**params)
+            # Override L and H with sensitivity spec values
+            L = L_val
+            H = H_val
+            model = from_generator_net(net, L, H)
+            applicability = check_applicability(model)
+            
+            if not applicability['supported']:
+                row.update(result_status='UNSUPPORTED', failure_reason=json.dumps(applicability['reasons']),
+                           exit_code=0, updated_at=str(time.time()))
+            else:
+                # Check for VACUOUS_WINDOW: if L/H window doesn't intersect with completion times
+                # This is a simplified check; full check would need reachability analysis
+                result = run_path(model, row['method_id'], node_budget, constraint_budget=constraint_budget)
+                stats, resources = result['path_stats'], result['resources']
+                certificate = result.get('certificate') or {}
+                
+                # Check if this is a vacuous window (no completions possible in [L,H])
+                # If the model has no completions in the window, mark as VACUOUS_WINDOW
+                if result['status'] == 'EXHAUSTED_FOR_MODEL' and result.get('verdict') == '1':
+                    # Check if any completions were found in the window
+                    # This is a heuristic; the real check needs the completion intervals
+                    pass  # TODO: implement proper vacuous window detection
+                
+                row.update(result_status=result['status'], v_L=result.get('verdict'),
+                           model_sha256=certificate.get('model_sha256', ''),
+                           witness_path=json.dumps(result.get('trace'))[:2000],
+                           completeness_certificate=json.dumps(certificate, sort_keys=True),
+                           symbolic_state_count=stats.get('state_classes'),
+                           synchronized_pair_count=stats.get('sync_pairs'),
+                           LP_count=stats.get('lp_calls'),
+                           elapsed_wall=resources.get('wall_seconds'),
+                           cpu_seconds=resources.get('cpu_seconds'),
+                           peak_python_alloc_bytes=resources.get('peak_memory_bytes'),
+                           exit_code=0, updated_at=str(time.time()))
+        except Exception as exc:
+            row.update(result_status='FAILED', failure_reason=f'{type(exc).__name__}: {exc}',
+                       exit_code=1, updated_at=str(time.time()))
+        
         row['attempts'] = int(row['attempts']) + 1
         done += 1
+    
     tmp = Path(str(shard_path) + '.tmp')
     with tmp.open('w', newline='') as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
